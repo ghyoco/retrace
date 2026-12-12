@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161c20">
+  <title>Retrace — Segmentasi Pembuluh Darah Retina</title>
+  <meta name="description" content="Unggah foto fundus retina dan lihat peta pembuluh darah hasil segmentasi model Retrace.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./" aria-label="Retrace, beranda">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2"/>
+          <circle cx="16" cy="16" r="3.2" fill="currentColor"/>
+          <path d="M16 13c-1-3-3.5-5-7-6M16 19c1 3 3.8 4.6 7.2 5.4M13.2 16.6c-3 .6-5.8 2.6-7.4 5.6M18.8 15.4c3-.8 5.4-2.8 6.6-5.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-name">Retrace</span>
+      </a>
+      <p class="model-status" id="model-status" data-mode="demo">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="model-status-text">Mode demo</span>
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <p class="eyebrow">Segmentasi pembuluh darah retina</p>
+      <h1>Unggah foto fundus, lihat <em>jalur pembuluh darahnya.</em></h1>
+      <p class="lede">Model memetakan setiap piksel pembuluh darah di foto retina. Hasilnya tampil sebagai peta: garis berwarna untuk pembuluh darah, hitam untuk latar.</p>
+    </section>
+
+    <section class="workspace" aria-label="Ruang kerja segmentasi">
+      <div class="panels">
+        <article class="panel" aria-labelledby="input-title">
+          <div class="panel-head">
+            <span class="panel-tag">01 · Input</span>
+            <h2 class="panel-title" id="input-title">Foto fundus</h2>
+            <button class="btn btn-ghost btn-sm" id="replace-btn" type="button" hidden>Ganti gambar</button>
+          </div>
+
+          <div class="stage dropzone" id="dropzone" data-state="empty">
+            <input class="sr-only" type="file" id="file-input" accept="image/png,image/jpeg,image/webp">
+            <label class="stage-state stage-empty" for="file-input">
+              <svg class="stage-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="stage-heading">Seret foto ke sini</span>
+              <span class="stage-sub">atau <span class="link-like">pilih file</span> · PNG, JPG, WebP · maks. 20 MB</span>
+            </label>
+            <img class="stage-image" id="input-image" alt="" hidden>
+            <div class="drop-hint" aria-hidden="true">Lepaskan untuk mengunggah</div>
+          </div>
+
+          <p class="panel-foot" id="input-meta" aria-live="polite">Belum ada gambar</p>
+        </article>
+
+        <article class="panel" aria-labelledby="output-title">
+          <div class="panel-head">
+            <span class="panel-tag">02 · Output</span>
+            <h2 class="panel-title" id="output-title">Peta pembuluh darah</h2>
+            <a class="btn btn-ghost btn-sm" id="download-btn" download="retrace-mask.png" hidden>Unduh PNG</a>
+          </div>
+
+          <div class="stage" id="result-stage" data-state="empty" aria-live="polite" aria-busy="false">
+            <div class="stage-state stage-empty">
+              <svg class="stage-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M12 9.5c-.8-2.2-2.6-3.6-5-4.2M12 14.5c.8 2.2 2.8 3.4 5.2 4M10 12.4c-2.2.4-4.2 1.8-5.3 4M14 11.6c2.2-.6 3.9-2 4.8-4.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <span class="stage-heading">Hasil muncul di sini</span>
+              <span class="stage-sub">Unggah foto, lalu tekan Retrace.</span>
+            </div>
+            <div class="stage-state stage-loading">
+              <span class="scanline" aria-hidden="true"></span>
+              <span class="stage-heading">Menelusuri pembuluh darah…</span>
+              <span class="stage-sub">Biasanya selesai dalam beberapa detik.</span>
+            </div>
+            <div class="stage-state stage-error" role="alert">
+              <span class="stage-heading">Gagal memproses gambar</span>
+              <span class="stage-sub" id="error-text">Coba lagi sebentar lagi.</span>
+            </div>
+            <img class="stage-image" id="result-image" alt="Peta segmentasi pembuluh darah retina" hidden>
+          </div>
+
+          <p class="panel-foot" id="result-meta">Menunggu input</p>
+        </article>
+      </div>
+
+      <div class="actionbar">
+        <div class="action">
+          <button class="btn btn-primary" id="run-btn" type="button" disabled>
+            <span class="btn-label">Retrace</span>
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <p class="action-hint" id="run-hint">Unggah foto fundus dulu.</p>
+        </div>
+
+        <div class="metric" aria-live="polite">
+          <span class="metric-label">Accuracy</span>
+          <span class="metric-value" id="accuracy-value">—</span>
+          <span class="metric-bar" aria-hidden="true"><span class="metric-fill" id="accuracy-fill"></span></span>
+          <span class="metric-note" id="accuracy-note">Belum ada hasil</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>SegTina E1 · U-Net + Bi-FPN · dilatih pada dataset FIVES</p>
+      <p>Untuk riset, bukan alat diagnosis.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
