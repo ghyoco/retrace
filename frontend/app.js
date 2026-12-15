@@ -1,23 +1,8 @@
-/*
-  Retrace frontend
-
-  Menyambungkan ke model:
-  Isi API_URL dengan endpoint backend. Frontend mengirim POST multipart/form-data
-  dengan field "image" (file gambar), lalu mengharapkan JSON:
-
-    {
-      "mask": "data:image/png;base64,...",   // atau URL ke PNG mask
-      "accuracy": 0.9612                     // 0–1 atau 0–100
-    }
-
-  Selama API_URL kosong, halaman berjalan dalam mode demo: peta pembuluh
-  darah dibuat dengan filter gambar sederhana di browser (bukan model), dan
-  accuracy tidak ditampilkan.
-*/
-const API_URL = "";
-
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const SPACE_ORIGIN = "https://ghyoco-retrace-backend.hf.space";
+const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const API_ORIGIN = isLocal ? location.origin : SPACE_ORIGIN;
 
 const $ = (id) => document.getElementById(id);
 
@@ -34,14 +19,12 @@ const els = {
   downloadBtn: $("download-btn"),
   runBtn: $("run-btn"),
   runHint: $("run-hint"),
-  accuracyValue: $("accuracy-value"),
-  accuracyFill: $("accuracy-fill"),
-  accuracyNote: $("accuracy-note"),
+  coverageValue: $("coverage-value"),
+  coverageFill: $("coverage-fill"),
+  coverageNote: $("coverage-note"),
   modelStatus: $("model-status"),
   modelStatusText: $("model-status-text"),
 };
-
-const isLive = API_URL.trim() !== "";
 
 let currentFile = null;
 let currentObjectUrl = null;
@@ -49,8 +32,28 @@ let runToken = 0;
 
 /* ---------- Status model ---------- */
 
-els.modelStatus.dataset.mode = isLive ? "live" : "demo";
-els.modelStatusText.textContent = isLive ? "Model terhubung" : "Mode demo";
+function showModel(model) {
+  els.modelStatus.dataset.mode = model ? "live" : "offline";
+  els.modelStatusText.textContent = model ? `Model ${model} terhubung` : "Model tidak terhubung";
+}
+
+async function checkModel() {
+  try {
+    const response = await fetch(`${API_ORIGIN}/api/health`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    });
+    const health = await response.json();
+    const ready = response.ok && health.ready && health.model === "E4";
+    showModel(ready ? health.model : null);
+    return ready ? (health.transport || "fastapi") : null;
+  } catch {
+    showModel(null);
+    return null;
+  }
+}
+
+const initialTransport = checkModel();
 
 /* ---------- Input ---------- */
 
@@ -64,43 +67,59 @@ function setInputError(message) {
   els.inputMeta.classList.add("is-error");
 }
 
-function handleFile(file) {
-  if (!file) return;
+function clearInput() {
+  if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+  currentObjectUrl = null;
+  currentFile = null;
+  els.inputImage.hidden = true;
+  els.inputImage.removeAttribute("src");
+  els.dropzone.dataset.state = "empty";
+  els.replaceBtn.hidden = true;
+  els.runHint.textContent = "Unggah foto fundus dulu.";
+  resetResult();
+}
 
+function showInput(file, probe) {
+  currentFile = file;
+  currentObjectUrl = probe.src;
+  els.inputImage.src = probe.src;
+  els.inputImage.alt = `Foto fundus yang diunggah: ${file.name}`;
+  els.inputImage.hidden = false;
+  els.dropzone.dataset.state = "filled";
+  els.replaceBtn.hidden = false;
+  els.inputMeta.classList.remove("is-error");
+  els.inputMeta.textContent = `${file.name} · ${probe.naturalWidth}×${probe.naturalHeight} px · ${formatBytes(file.size)}`;
+  els.runBtn.disabled = false;
+  els.runHint.textContent = isLocal
+    ? "Foto diproses di server lokal."
+    : "Saat kamu menekan Retrace, foto dikirim ke Hugging Face.";
+}
+
+async function handleFile(file) {
+  if (!file) return;
+  clearInput();
+  const token = runToken;
   if (!ACCEPTED_TYPES.includes(file.type)) {
-    setInputError("Format tidak didukung. Pakai PNG, JPG, atau WebP.");
-    return;
+    return setInputError("Format tidak didukung. Pakai PNG, JPG, atau WebP.");
   }
   if (file.size > MAX_FILE_BYTES) {
-    setInputError(`File terlalu besar (${formatBytes(file.size)}). Maksimal 20 MB.`);
-    return;
+    return setInputError(`File terlalu besar (${formatBytes(file.size)}). Maksimal 20 MB.`);
   }
 
-  const url = URL.createObjectURL(file);
   const probe = new Image();
-  probe.onload = () => {
-    if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
-    currentObjectUrl = url;
-    currentFile = file;
-
-    els.inputImage.src = url;
-    els.inputImage.alt = `Foto fundus yang diunggah: ${file.name}`;
-    els.inputImage.hidden = false;
-    els.dropzone.dataset.state = "filled";
-    els.replaceBtn.hidden = false;
-
-    els.inputMeta.classList.remove("is-error");
-    els.inputMeta.textContent = `${file.name} · ${probe.naturalWidth}×${probe.naturalHeight} px · ${formatBytes(file.size)}`;
-
-    resetResult();
-    els.runBtn.disabled = false;
-    els.runHint.textContent = "Siap diproses.";
-  };
-  probe.onerror = () => {
-    URL.revokeObjectURL(url);
-    setInputError("Gambar tidak bisa dibaca. Coba file lain.");
-  };
-  probe.src = url;
+  probe.src = URL.createObjectURL(file);
+  try {
+    await probe.decode();
+    if (token !== runToken) return;
+    if (probe.naturalWidth * probe.naturalHeight > 24_000_000) {
+      return setInputError("Resolusi terlalu besar. Maksimal 24 megapiksel.");
+    }
+    showInput(file, probe);
+  } catch {
+    if (token === runToken) setInputError("Gambar tidak bisa dibaca. Coba file lain.");
+  } finally {
+    if (probe.src !== currentObjectUrl) URL.revokeObjectURL(probe.src);
+  }
 }
 
 els.fileInput.addEventListener("change", () => {
@@ -150,15 +169,15 @@ function setResultState(state) {
   els.resultStage.setAttribute("aria-busy", state === "loading" ? "true" : "false");
 }
 
-function setAccuracy(value, note) {
+function setCoverage(value, note) {
   if (value == null) {
-    els.accuracyValue.textContent = "—";
-    els.accuracyFill.style.transform = "scaleX(0)";
+    els.coverageValue.textContent = "—";
+    els.coverageFill.style.transform = "scaleX(0)";
   } else {
-    els.accuracyValue.textContent = `${value.toFixed(2)}%`;
-    els.accuracyFill.style.transform = `scaleX(${value / 100})`;
+    els.coverageValue.textContent = `${(value * 100).toFixed(2)}%`;
+    els.coverageFill.style.transform = `scaleX(${value})`;
   }
-  els.accuracyNote.textContent = note;
+  els.coverageNote.textContent = note;
 }
 
 function resetResult() {
@@ -169,7 +188,7 @@ function resetResult() {
   els.downloadBtn.hidden = true;
   els.downloadBtn.removeAttribute("href");
   els.resultMeta.textContent = "Menunggu input";
-  setAccuracy(null, "Belum ada hasil");
+  setCoverage(null, "Belum ada hasil");
   setBusy(false);
 }
 
@@ -179,83 +198,129 @@ function setBusy(busy) {
   els.runBtn.disabled = busy || !currentFile;
 }
 
-function normalizeAccuracy(raw) {
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return null;
-  const percent = value <= 1 ? value * 100 : value;
-  return Math.min(100, Math.max(0, percent));
+async function predictLocal(file) {
+  const body = new FormData();
+  body.append("image", file);
+  let response;
+  try {
+    response = await fetch(`${API_ORIGIN}/api/predict`, { method: "POST", body });
+  } catch {
+    showModel(null);
+    throw new Error("Server tidak terhubung. Buka Retrace melalui server FastAPI.");
+  }
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    showModel(null);
+    throw new Error("Server Retrace tidak tersedia.");
+  }
+  const data = await response.json();
+  if (!response.ok) {
+    const detail = typeof data.detail === "string" ? data.detail : "Gagal memproses gambar.";
+    throw new Error(detail);
+  }
+  return data;
+}
+
+function encodeImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(new Error("Gambar tidak bisa dibaca."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function waitForPrediction(url) {
+  return new Promise((resolve, reject) => {
+    const stream = new EventSource(url);
+    const timeout = setTimeout(() => finish(), 180_000);
+
+    function finish(event) {
+      stream.close();
+      clearTimeout(timeout);
+      try {
+        const data = event?.data && JSON.parse(event.data);
+        if (event?.type === "complete" && data?.[0]) return resolve(data[0]);
+        reject(new Error(data?.error || "Antrean terputus. Coba lagi sebentar."));
+      } catch {
+        reject(new Error("Hasil segmentasi tidak bisa dibaca."));
+      }
+    }
+
+    stream.addEventListener("complete", finish);
+    stream.onerror = finish;
+  });
+}
+
+async function predictSpace(file) {
+  const url = `${API_ORIGIN}/gradio_api/call/predict`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ data: [await encodeImage(file)] }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok) throw new Error("Gagal mengirim foto. Coba lagi sebentar.");
+  const { event_id: id } = await response.json();
+  if (!id) throw new Error("Server tidak mengirim nomor antrean.");
+  return waitForPrediction(url + "/" + encodeURIComponent(id));
 }
 
 async function predictWithApi(file) {
-  const body = new FormData();
-  body.append("image", file);
-
-  const response = await fetch(API_URL, { method: "POST", body });
-  if (!response.ok) {
-    throw new Error(`Server membalas ${response.status}.`);
+  const transport = (await initialTransport) || (await checkModel());
+  if (!transport) throw new Error("Server tidak terhubung. Coba lagi sebentar.");
+  const data =
+    transport === "gradio" ? await predictSpace(file) : await predictLocal(file);
+  const coverage = data.vessel_coverage;
+  if (!data.mask?.startsWith("data:image/png;base64,") ||
+      !Number.isFinite(coverage) || coverage < 0 || coverage > 1 ||
+      !Number.isFinite(data.inference_time)) {
+    throw new Error("Hasil segmentasi tidak lengkap.");
   }
-  const data = await response.json();
-  if (!data.mask) throw new Error("Respons server tidak berisi mask.");
-  return { mask: data.mask, accuracy: normalizeAccuracy(data.accuracy) };
+  showModel(data.model);
+  return data;
+}
+
+function showPrediction(result) {
+  els.resultImage.hidden = false;
+  els.resultImage.classList.remove("is-revealed");
+  void els.resultImage.offsetWidth;
+  els.resultImage.classList.add("is-revealed");
+  setResultState("done");
+
+  els.downloadBtn.href = result.mask;
+  els.downloadBtn.download = `${currentFile.name.replace(/\.[^.]+$/, "")}-mask.png`;
+  els.downloadBtn.hidden = false;
+
+  els.resultMeta.textContent = `${result.model} · Inferensi ${result.inference_time.toFixed(1)} dtk`;
+  setCoverage(result.vessel_coverage, "Persentase area retina yang terdeteksi sebagai pembuluh darah.");
+  els.runHint.textContent = "Selesai. Unggah foto lain untuk mencoba lagi.";
 }
 
 async function runRetrace() {
   if (!currentFile) return;
-
   const token = ++runToken;
-  const started = performance.now();
   setBusy(true);
   setResultState("loading");
   els.resultImage.hidden = true;
   els.downloadBtn.hidden = true;
   els.resultMeta.textContent = "Memproses…";
-  setAccuracy(null, "Menghitung…");
+  setCoverage(null, "Menghitung…");
   els.runHint.textContent = "Model sedang bekerja.";
 
   try {
-    const result = isLive
-      ? await predictWithApi(currentFile)
-      : await demoSegment(els.inputImage);
-
-    // Jaga agar animasi loading sempat terlihat dan tidak berkedip.
-    const elapsed = performance.now() - started;
-    if (elapsed < 700) await new Promise((r) => setTimeout(r, 700 - elapsed));
+    const result = await predictWithApi(currentFile);
     if (token !== runToken) return;
-
-    els.resultImage.src = await tintMask(result.mask);
-    await els.resultImage.decode().catch(() => {});
+    const tinted = await tintMask(result.mask);
     if (token !== runToken) return;
-
-    els.resultImage.hidden = false;
-    els.resultImage.classList.remove("is-revealed");
-    void els.resultImage.offsetWidth;
-    els.resultImage.classList.add("is-revealed");
-    setResultState("done");
-
-    els.downloadBtn.href = result.mask;
-    els.downloadBtn.download = `${currentFile.name.replace(/\.[^.]+$/, "")}-mask.png`;
-    els.downloadBtn.hidden = false;
-
-    const seconds = ((performance.now() - started) / 1000).toFixed(1);
-    els.resultMeta.textContent = isLive
-      ? `Selesai dalam ${seconds} dtk`
-      : `Pratinjau demo · filter browser, bukan model · ${seconds} dtk`;
-
-    if (result.accuracy != null) {
-      setAccuracy(result.accuracy, "Piksel yang diklasifikasikan dengan benar");
-    } else {
-      setAccuracy(null, isLive
-        ? "Server tidak mengirim nilai accuracy"
-        : "Mode demo · muncul setelah model tersambung");
-    }
-    els.runHint.textContent = "Selesai. Unggah foto lain untuk mencoba lagi.";
+    els.resultImage.src = tinted;
+    await els.resultImage.decode();
+    if (token === runToken) showPrediction(result);
   } catch (error) {
     if (token !== runToken) return;
-    console.error(error);
     els.errorText.textContent = error.message || "Coba lagi sebentar lagi.";
     setResultState("error");
     els.resultMeta.textContent = "Gagal";
-    setAccuracy(null, "Tidak ada hasil");
+    setCoverage(null, "Tidak ada hasil");
     els.runHint.textContent = "Terjadi kesalahan. Coba tekan Retrace lagi.";
   } finally {
     if (token === runToken) setBusy(false);
@@ -313,111 +378,4 @@ function tintMask(src) {
     img.onerror = () => resolve(src);
     img.src = src;
   });
-}
-
-/* ---------- Mode demo ---------- */
-
-/*
-  Perkiraan kasar pembuluh darah: pembuluh lebih gelap dari sekitarnya di
-  kanal hijau. Ambil selisih rata-rata lokal dengan piksel, lalu ambil
-  persentil atas di dalam area retina. Hanya untuk mencoba alur UI.
-*/
-function demoSegment(img) {
-  return new Promise((resolve, reject) => {
-    // Beri kesempatan browser menggambar state loading dulu.
-    requestAnimationFrame(() => setTimeout(() => {
-      try {
-        resolve({ mask: segmentInBrowser(img), accuracy: null });
-      } catch (error) {
-        reject(error);
-      }
-    }, 30));
-  });
-}
-
-function segmentInBrowser(img) {
-  const maxSide = 1024;
-  const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-  const w = Math.max(1, Math.round(img.naturalWidth * scale));
-  const h = Math.max(1, Math.round(img.naturalHeight * scale));
-
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(img, 0, 0, w, h);
-  const pixels = ctx.getImageData(0, 0, w, h);
-  const src = pixels.data;
-
-  const n = w * h;
-  const green = new Float32Array(n);
-  const fov = new Uint8Array(n);
-  for (let i = 0; i < n; i += 1) {
-    const r = src[i * 4];
-    const g = src[i * 4 + 1];
-    const b = src[i * 4 + 2];
-    green[i] = g;
-    fov[i] = (r + g + b) / 3 > 18 ? 1 : 0;
-  }
-
-  // Integral image untuk rata-rata lokal yang cepat, hanya menghitung piksel retina.
-  const W = w + 1;
-  const sumG = new Float64Array(W * (h + 1));
-  const sumF = new Float64Array(W * (h + 1));
-  for (let y = 0; y < h; y += 1) {
-    let rowG = 0;
-    let rowF = 0;
-    for (let x = 0; x < w; x += 1) {
-      const i = y * w + x;
-      rowG += fov[i] ? green[i] : 0;
-      rowF += fov[i];
-      sumG[(y + 1) * W + x + 1] = sumG[y * W + x + 1] + rowG;
-      sumF[(y + 1) * W + x + 1] = sumF[y * W + x + 1] + rowF;
-    }
-  }
-
-  const radius = Math.max(3, Math.round(Math.max(w, h) / 70));
-  const diff = new Float32Array(n);
-  const inside = [];
-  for (let y = 0; y < h; y += 1) {
-    const y0 = Math.max(0, y - radius);
-    const y1 = Math.min(h, y + radius + 1);
-    for (let x = 0; x < w; x += 1) {
-      const i = y * w + x;
-      if (!fov[i]) continue;
-      const x0 = Math.max(0, x - radius);
-      const x1 = Math.min(w, x + radius + 1);
-      const area = (y1 - y0) * (x1 - x0);
-      const count = sumF[y1 * W + x1] - sumF[y0 * W + x1] - sumF[y1 * W + x0] + sumF[y0 * W + x0];
-      // Abaikan tepi lingkaran retina agar tidak muncul cincin palsu.
-      if (count < area * 0.85) continue;
-      const total = sumG[y1 * W + x1] - sumG[y0 * W + x1] - sumG[y1 * W + x0] + sumG[y0 * W + x0];
-      diff[i] = total / count - green[i];
-      inside.push(i);
-    }
-  }
-
-  const out = ctx.createImageData(w, h);
-  const dst = out.data;
-  for (let i = 0; i < n; i += 1) {
-    dst[i * 4] = 8;
-    dst[i * 4 + 1] = 10;
-    dst[i * 4 + 2] = 12;
-    dst[i * 4 + 3] = 255;
-  }
-
-  if (inside.length) {
-    const values = inside.map((i) => diff[i]).sort((a, b) => a - b);
-    const threshold = Math.max(2, values[Math.floor(values.length * 0.88)]);
-    for (const i of inside) {
-      if (diff[i] > threshold) {
-        dst[i * 4] = 255;
-        dst[i * 4 + 1] = 255;
-        dst[i * 4 + 2] = 255;
-      }
-    }
-  }
-
-  ctx.putImageData(out, 0, 0);
-  return canvas.toDataURL("image/png");
 }
