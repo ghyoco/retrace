@@ -22,9 +22,9 @@
         </svg>
         <span class="brand-name">Retrace</span>
       </a>
-      <p class="model-status" id="model-status" data-mode="demo">
+      <p class="model-status" id="model-status" data-mode="checking" aria-live="polite">
         <span class="status-dot" aria-hidden="true"></span>
-        <span id="model-status-text">Mode demo</span>
+        <span id="model-status-text">Memeriksa model…</span>
       </p>
     </div>
   </header>
@@ -52,7 +52,7 @@
                 <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
               <span class="stage-heading">Seret foto ke sini</span>
-              <span class="stage-sub">atau <span class="link-like">pilih file</span> · PNG, JPG, WebP · maks. 20 MB</span>
+              <span class="stage-sub">atau <span class="link-like">pilih file</span> · PNG, JPG, WebP · maks. 20 MB dan 24 MP</span>
             </label>
             <img class="stage-image" id="input-image" alt="" hidden>
             <div class="drop-hint" aria-hidden="true">Lepaskan untuk mengunggah</div>
@@ -80,7 +80,7 @@
             <div class="stage-state stage-loading">
               <span class="scanline" aria-hidden="true"></span>
               <span class="stage-heading">Menelusuri pembuluh darah…</span>
-              <span class="stage-sub">Biasanya selesai dalam beberapa detik.</span>
+              <span class="stage-sub">Tunggu hingga peta pembuluh darah muncul.</span>
             </div>
             <div class="stage-state stage-error" role="alert">
               <span class="stage-heading">Gagal memproses gambar</span>
@@ -103,10 +103,10 @@
         </div>
 
         <div class="metric" aria-live="polite">
-          <span class="metric-label">Accuracy</span>
-          <span class="metric-value" id="accuracy-value">—</span>
-          <span class="metric-bar" aria-hidden="true"><span class="metric-fill" id="accuracy-fill"></span></span>
-          <span class="metric-note" id="accuracy-note">Belum ada hasil</span>
+          <span class="metric-label">Cakupan pembuluh</span>
+          <span class="metric-value" id="coverage-value">—</span>
+          <span class="metric-bar" aria-hidden="true"><span class="metric-fill" id="coverage-fill"></span></span>
+          <span class="metric-note" id="coverage-note">Belum ada hasil</span>
         </div>
       </div>
     </section>
@@ -114,8 +114,8 @@
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <p>SegTina E1 · U-Net + Bi-FPN · dilatih pada dataset FIVES</p>
-      <p>Untuk riset, bukan alat diagnosis.</p>
+      <p>Retrace E4 · U-Net + BiFPN + Attention · dilatih pada dataset FIVES</p>
+      <p>Untuk riset, bukan alat diagnosis. Gunakan foto tanpa identitas pasien.</p>
     </div>
   </footer>
 
