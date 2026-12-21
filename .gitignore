@@ -1,0 +1,26 @@
+# Local agent / workflow notes
+AGENTS.md
+handoff.md
+stretch.md
+training/PLAN.md
+training/proposal/
+
+# Datasets & training outputs (keep only notebooks in training/)
+training/dataset/
+training/FIVES/
+training/results/
+training/runs/
+training/retrace-upload.*
+
+# Local Hugging Face Space staging artifacts
+retrace-backend/
+retrace-backend.zip
+
+# Python, caches, environments & notebooks
+__pycache__/
+*.py[cod]
+*.tmp
+.venv/
+.ruff_cache/
+.ipynb_checkpoints/
+torchinductor_*/

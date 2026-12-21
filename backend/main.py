@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from .inference import MAX_BYTES, InvalidImage, forward, load_model, segment
 
 ROOT = Path(__file__).resolve().parents[1]
+MODELS = ROOT / "models"
 RESULTS = ROOT / "training" / "results"
 
 
@@ -28,7 +29,10 @@ class Prediction(BaseModel):
 
 
 def test_metrics(arm: str):
-    with (RESULTS / "evaluation" / "arm_means.csv").open(newline="") as file:
+    path = RESULTS / "evaluation" / "arm_means.csv"
+    if not path.is_file():
+        return None
+    with path.open(newline="") as file:
         row = next(row for row in csv.DictReader(file) if row["arm"] == arm)
     return {
         key: int(value) if key in {"images", "thin_excluded"} else float(value)
@@ -39,7 +43,7 @@ def test_metrics(arm: str):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    model, metadata = load_model(RESULTS / "models" / "retrace-e4.pt2")
+    model, metadata = load_model(MODELS / "retrace-e4.pt2")
     app.state.infer = partial(forward, model)
     app.state.metadata = metadata
     app.state.metrics = test_metrics(metadata["arm"])

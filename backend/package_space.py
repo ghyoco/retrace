@@ -6,10 +6,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "README.md",
-    "retrace-backend/app.py",
+    "backend/app.py",
     "requirements.txt",
     "backend/inference.py",
-    "training/results/models/retrace-e4.pt2",
+    "models/retrace-e4.pt2",
 )
 
 

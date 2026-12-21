@@ -15,14 +15,14 @@ import torch
 
 ROOT = Path(__file__).resolve().parent
 # The Space ZIP places the model and inference module beside app.py.
-if (ROOT / "inference.py").is_file():
+if (ROOT / "inference.py").is_file() and (ROOT / "retrace-e4.pt2").is_file():
     from inference import MAX_BYTES, InvalidImage, forward, load_model, segment
 
     MODEL_PATH = ROOT / "retrace-e4.pt2"
 else:
     from backend.inference import MAX_BYTES, InvalidImage, forward, load_model, segment
 
-    MODEL_PATH = ROOT / "training/results/models/retrace-e4.pt2"
+    MODEL_PATH = ROOT.parent / "models" / "retrace-e4.pt2"
 
 MODEL, METADATA = load_model(MODEL_PATH)
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
