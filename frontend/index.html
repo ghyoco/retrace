@@ -8,7 +8,7 @@
   <meta name="description" content="Unggah foto fundus retina dan lihat peta pembuluh darah hasil segmentasi model Retrace.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Merriweather:wght@700&family=Roboto:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -22,16 +22,11 @@
         </svg>
         <span class="brand-name">Retrace</span>
       </a>
-      <p class="model-status" id="model-status" data-mode="checking" aria-live="polite">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span id="model-status-text">Memeriksa model…</span>
-      </p>
     </div>
   </header>
 
   <main class="wrap">
     <section class="intro">
-      <p class="eyebrow">Segmentasi pembuluh darah retina</p>
       <h1>Unggah foto fundus, lihat <em>jalur pembuluh darahnya.</em></h1>
       <p class="lede">Model memetakan setiap piksel pembuluh darah di foto retina. Hasilnya tampil sebagai peta: garis berwarna untuk pembuluh darah, hitam untuk latar.</p>
     </section>
@@ -111,13 +106,6 @@
       </div>
     </section>
   </main>
-
-  <footer class="footer">
-    <div class="wrap footer-inner">
-      <p>Retrace E4 · U-Net + BiFPN + Attention · dilatih pada dataset FIVES</p>
-      <p>Untuk riset, bukan alat diagnosis. Gunakan foto tanpa identitas pasien.</p>
-    </div>
-  </footer>
 
   <script src="app.js"></script>
 </body>

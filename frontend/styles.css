@@ -30,12 +30,12 @@
   --stage-mark: #3f4b52;
 
   --warn: #e3a248;
-  --ok: #22b8ad;
   --danger: #ff8a7a;
 
   --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-body: "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-label: "Roboto", system-ui, sans-serif;
+  --font-heading: "Merriweather", Georgia, serif;
 
   --radius: 8px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -116,28 +116,6 @@ img { display: block; max-width: 100%; }
   letter-spacing: -0.02em;
 }
 
-.model-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--warn);
-}
-
-.model-status[data-mode="live"] .status-dot { background: var(--ok); }
-
 /* ---------- Intro ---------- */
 
 .intro {
@@ -147,7 +125,7 @@ img { display: block; max-width: 100%; }
 
 .eyebrow {
   margin: 0 0 12px;
-  font-family: var(--font-mono);
+  font-family: var(--font-label);
   font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -161,11 +139,11 @@ h1 em {
 
 h1 {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: clamp(2rem, 5vw, 3.25rem);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: clamp(1.75rem, 4.2vw, 2.75rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 .lede {
@@ -208,7 +186,7 @@ h1 {
 /* Di layar kecil label nomor naik ke baris sendiri supaya judul tidak terpotong. */
 .panel-tag {
   flex-basis: 100%;
-  font-family: var(--font-mono);
+  font-family: var(--font-label);
   font-size: 0.6875rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -233,7 +211,7 @@ h1 {
 .panel-foot {
   margin: 0;
   padding: 12px 4px 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-label);
   font-size: 0.75rem;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -487,7 +465,7 @@ h1 {
 
 .metric-label {
   grid-area: label;
-  font-family: var(--font-mono);
+  font-family: var(--font-label);
   font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -529,25 +507,6 @@ h1 {
   font-size: 0.8125rem;
   color: var(--muted);
 }
-
-/* ---------- Footer ---------- */
-
-.footer {
-  border-top: 1px solid var(--border);
-  font-size: 0.8125rem;
-  color: var(--muted);
-}
-
-.footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 24px;
-  padding-top: 24px;
-  padding-bottom: 24px;
-}
-
-.footer p { margin: 0; }
 
 /* ---------- Breakpoints ---------- */
 

@@ -22,8 +22,6 @@ const els = {
   coverageValue: $("coverage-value"),
   coverageFill: $("coverage-fill"),
   coverageNote: $("coverage-note"),
-  modelStatus: $("model-status"),
-  modelStatusText: $("model-status-text"),
 };
 
 let currentFile = null;
@@ -31,11 +29,6 @@ let currentObjectUrl = null;
 let runToken = 0;
 
 /* ---------- Status model ---------- */
-
-function showModel(model) {
-  els.modelStatus.dataset.mode = model ? "live" : "offline";
-  els.modelStatusText.textContent = model ? `Model ${model} terhubung` : "Model tidak terhubung";
-}
 
 async function checkModel() {
   try {
@@ -45,10 +38,8 @@ async function checkModel() {
     });
     const health = await response.json();
     const ready = response.ok && health.ready && health.model === "E4";
-    showModel(ready ? health.model : null);
     return ready ? (health.transport || "fastapi") : null;
   } catch {
-    showModel(null);
     return null;
   }
 }
@@ -205,11 +196,9 @@ async function predictLocal(file) {
   try {
     response = await fetch(`${API_ORIGIN}/api/predict`, { method: "POST", body });
   } catch {
-    showModel(null);
     throw new Error("Server tidak terhubung. Buka Retrace melalui server FastAPI.");
   }
   if (!response.headers.get("content-type")?.includes("application/json")) {
-    showModel(null);
     throw new Error("Server Retrace tidak tersedia.");
   }
   const data = await response.json();
@@ -276,7 +265,6 @@ async function predictWithApi(file) {
       !Number.isFinite(data.inference_time)) {
     throw new Error("Hasil segmentasi tidak lengkap.");
   }
-  showModel(data.model);
   return data;
 }
 
